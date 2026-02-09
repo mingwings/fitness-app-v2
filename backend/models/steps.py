@@ -10,7 +10,7 @@ class Steps(Base):
     __tablename__ = "steps"
     __table_args__ = (
         CheckConstraint("step_count > 0"),
-        CheckConstraint("source IN ('manual','garmin','apple_watch','samsung_health')"),
+        CheckConstraint("source IN ('manual','garmin','fitbit','whoop','apple_watch','samsung_health')"),
         Index("idx_steps_user_date", "user_id", "date"),
         Index("idx_steps_date", "date"),
     )

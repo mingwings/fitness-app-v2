@@ -4,6 +4,7 @@ from models.mindfulness import MindfulnessSession, MindfulnessType
 from models.steps import Steps
 from models.weight import WeightLog
 from models.ai_coach import AIChatSession, AIChatMessage
+from models.wearable import WearableConnection
 
 __all__ = [
     "User",
@@ -16,4 +17,5 @@ __all__ = [
     "WeightLog",
     "AIChatSession",
     "AIChatMessage",
+    "WearableConnection",
 ]

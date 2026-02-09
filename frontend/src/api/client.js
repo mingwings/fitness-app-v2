@@ -10,7 +10,9 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      if (window.location.pathname !== '/login') {
+      const url = err.config?.url || '';
+      // Don't redirect for /auth/me — the auth hook handles that gracefully
+      if (!url.includes('/auth/me') && window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
     }

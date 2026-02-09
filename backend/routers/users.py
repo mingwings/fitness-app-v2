@@ -26,6 +26,8 @@ def get_profile(
         gender=current_user.gender,
         target_weight_kg=current_user.target_weight_kg,
         target_steps=current_user.target_steps or 10000,
+        target_workout_minutes=current_user.target_workout_minutes or 30,
+        target_mindfulness_minutes=current_user.target_mindfulness_minutes or 15,
         unit_preference=current_user.unit_preference or "metric",
         onboarding_completed=bool(current_user.onboarding_completed),
         team_id=current_user.team_id,

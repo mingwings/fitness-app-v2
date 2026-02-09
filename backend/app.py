@@ -29,6 +29,7 @@ from routers import (
     leaderboards,
     imports,
     ai_coach,
+    wearables,
 )
 
 
@@ -75,6 +76,7 @@ app.include_router(dashboard.router)
 app.include_router(leaderboards.router)
 app.include_router(imports.router)
 app.include_router(ai_coach.router)
+app.include_router(wearables.router)
 
 # Serve frontend (SPA fallback)
 frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"

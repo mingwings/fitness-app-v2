@@ -14,6 +14,8 @@ class UserProfile(BaseModel):
     gender: Optional[str] = None
     target_weight_kg: Optional[float] = None
     target_steps: int = 10000
+    target_workout_minutes: int = 30
+    target_mindfulness_minutes: int = 15
     unit_preference: str = "metric"
     onboarding_completed: bool = False
     team_id: Optional[int] = None
@@ -30,6 +32,8 @@ class UserUpdate(BaseModel):
     gender: Optional[str] = None
     target_weight_kg: Optional[float] = None
     target_steps: Optional[int] = None
+    target_workout_minutes: Optional[int] = None
+    target_mindfulness_minutes: Optional[int] = None
     unit_preference: Optional[str] = None
     team_id: Optional[int] = None
 
@@ -41,6 +45,8 @@ class OnboardRequest(BaseModel):
     gender: Optional[str] = None
     target_weight_kg: Optional[float] = None
     target_steps: int = 10000
+    target_workout_minutes: int = 30
+    target_mindfulness_minutes: int = 15
     team_id: Optional[int] = None
 
 

@@ -157,6 +157,36 @@ def get_dashboard(
     recent.sort(key=lambda x: x["created_at"], reverse=True)
     recent = recent[:5]
 
+    # Daily chart data (last 7 days)
+    daily_chart: List[Dict[str, Any]] = []
+    for i in range(6, -1, -1):
+        d = today - timedelta(days=i)
+        d_str = d.isoformat()
+
+        day_workout = (
+            db.query(func.coalesce(func.sum(Workout.duration_minutes), 0))
+            .filter(Workout.user_id == current_user.user_id, Workout.date == d_str)
+            .scalar()
+        )
+        day_mindfulness = (
+            db.query(func.coalesce(func.sum(MindfulnessSession.duration_minutes), 0))
+            .filter(MindfulnessSession.user_id == current_user.user_id, MindfulnessSession.date == d_str)
+            .scalar()
+        )
+        day_steps = (
+            db.query(func.coalesce(func.sum(Steps.step_count), 0))
+            .filter(Steps.user_id == current_user.user_id, Steps.date == d_str)
+            .scalar()
+        )
+
+        daily_chart.append({
+            "date": d_str,
+            "day": d.strftime("%a"),
+            "workout": day_workout,
+            "mindfulness": day_mindfulness,
+            "steps": day_steps,
+        })
+
     return {
         "user": {
             "display_name": current_user.display_name,
@@ -168,4 +198,7 @@ def get_dashboard(
         "week_mindfulness_minutes": week_mindfulness_min,
         "latest_weight": latest_weight_data,
         "recent_activities": recent,
+        "daily_chart": daily_chart,
+        "target_workout_minutes": current_user.target_workout_minutes or 30,
+        "target_mindfulness_minutes": current_user.target_mindfulness_minutes or 15,
     }

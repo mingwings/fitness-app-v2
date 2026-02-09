@@ -31,6 +31,8 @@ class User(Base):
     gender = Column(Text, nullable=True)
     target_weight_kg = Column(Float, nullable=True)
     target_steps = Column(Integer, default=10000)
+    target_workout_minutes = Column(Integer, default=30)
+    target_mindfulness_minutes = Column(Integer, default=15)
     unit_preference = Column(Text, default="metric")
     onboarding_completed = Column(Integer, default=0)
     team_id = Column(Integer, ForeignKey("teams.team_id"), nullable=True)
@@ -43,3 +45,4 @@ class User(Base):
     steps = relationship("Steps", back_populates="user")
     weight_logs = relationship("WeightLog", back_populates="user")
     ai_chat_sessions = relationship("AIChatSession", back_populates="user")
+    wearable_connections = relationship("WearableConnection", back_populates="user")
