@@ -46,3 +46,4 @@ class User(Base):
     weight_logs = relationship("WeightLog", back_populates="user")
     ai_chat_sessions = relationship("AIChatSession", back_populates="user")
     wearable_connections = relationship("WearableConnection", back_populates="user")
+    strength_sessions = relationship("StrengthSession", back_populates="user")

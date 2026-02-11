@@ -5,6 +5,9 @@ Set WEARABLE_SYNC_ENABLED=true in .env to enable.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
 from datetime import date, datetime
 from typing import Any, Dict, List
 
@@ -18,6 +21,7 @@ from models.wearable import WearableConnection
 from models.steps import Steps
 from models.workout import Workout, ExerciseType
 from utils.auth_deps import get_current_user
+from utils.encryption import encrypt, decrypt
 from utils.wearable_clients import (
     PROVIDERS,
     GarminClient,
@@ -25,6 +29,24 @@ from utils.wearable_clients import (
     WhoopClient,
     test_connectivity,
 )
+
+# In-memory CSRF state tokens (state_token -> user_id). Short-lived.
+_oauth_states: Dict[str, int] = {}
+
+
+def _create_oauth_state(user_id: int) -> str:
+    """Generate a CSRF-safe state token tied to a user."""
+    token = secrets.token_urlsafe(32)
+    _oauth_states[token] = user_id
+    return token
+
+
+def _consume_oauth_state(state: str) -> int:
+    """Validate and consume a state token. Returns user_id or raises."""
+    user_id = _oauth_states.pop(state, None)
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired state parameter")
+    return user_id
 
 router = APIRouter(prefix="/api/wearables", tags=["wearables"])
 
@@ -135,7 +157,7 @@ def fitbit_authorize(current_user: User = Depends(get_current_user)):
     _require_enabled()
     if not settings.FITBIT_CLIENT_ID:
         raise HTTPException(status_code=400, detail="Fitbit credentials not configured")
-    state = f"user_{current_user.user_id}"
+    state = _create_oauth_state(current_user.user_id)
     return {"auth_url": FitbitClient.get_auth_url(state)}
 
 
@@ -148,15 +170,12 @@ async def fitbit_callback(
     """Fitbit OAuth 2.0 callback — exchanges code for tokens."""
     _require_enabled()
 
+    user_id = _consume_oauth_state(state)
+
     try:
         tokens = await FitbitClient.exchange_token(code)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Token exchange failed: {str(e)}")
-
-    # Parse user_id from state
-    user_id = int(state.replace("user_", "")) if state.startswith("user_") else None
-    if not user_id:
-        raise HTTPException(status_code=400, detail="Invalid state parameter")
 
     _save_connection(db, user_id, "fitbit", tokens)
     return {"message": "Fitbit connected successfully", "provider": "fitbit"}
@@ -168,7 +187,7 @@ def whoop_authorize(current_user: User = Depends(get_current_user)):
     _require_enabled()
     if not settings.WHOOP_CLIENT_ID:
         raise HTTPException(status_code=400, detail="Whoop credentials not configured")
-    state = f"user_{current_user.user_id}"
+    state = _create_oauth_state(current_user.user_id)
     return {"auth_url": WhoopClient.get_auth_url(state)}
 
 
@@ -181,14 +200,12 @@ async def whoop_callback(
     """Whoop OAuth 2.0 callback — exchanges code for tokens."""
     _require_enabled()
 
+    user_id = _consume_oauth_state(state)
+
     try:
         tokens = await WhoopClient.exchange_token(code)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Token exchange failed: {str(e)}")
-
-    user_id = int(state.replace("user_", "")) if state.startswith("user_") else None
-    if not user_id:
-        raise HTTPException(status_code=400, detail="Invalid state parameter")
 
     _save_connection(db, user_id, "whoop", tokens)
     return {"message": "Whoop connected successfully", "provider": "whoop"}
@@ -273,9 +290,10 @@ async def _sync_fitbit(db: Session, user: User, conn: WearableConnection) -> Dic
     """Sync steps + activities from Fitbit."""
     imported_steps = 0
     imported_workouts = 0
+    access_token = decrypt(conn.access_token)
 
     # Sync steps (last 7 days)
-    step_data = await FitbitClient.fetch_steps(conn.access_token)
+    step_data = await FitbitClient.fetch_steps(access_token)
     for entry in step_data:
         d = entry.get("dateTime", "")
         count = int(entry.get("value", 0))
@@ -296,8 +314,9 @@ async def _sync_fitbit(db: Session, user: User, conn: WearableConnection) -> Dic
 async def _sync_whoop(db: Session, user: User, conn: WearableConnection) -> Dict[str, Any]:
     """Sync workouts from Whoop."""
     imported_workouts = 0
+    access_token = decrypt(conn.access_token)
 
-    workouts = await WhoopClient.fetch_workouts(conn.access_token)
+    workouts = await WhoopClient.fetch_workouts(access_token)
     for w in workouts:
         start = w.get("start", "")
         # Extract date from ISO timestamp
@@ -336,10 +355,12 @@ async def _sync_garmin(db: Session, user: User, conn: WearableConnection) -> Dic
     imported_steps = 0
     imported_workouts = 0
 
+    access_token = decrypt(conn.access_token)
+
     # Steps
     try:
         dailies = await GarminClient.fetch_daily_steps(
-            conn.access_token, getattr(conn, "_token_secret", ""),
+            access_token, getattr(conn, "_token_secret", ""),
         )
         for entry in dailies:
             d = entry.get("calendarDate", "")
@@ -376,9 +397,16 @@ def _save_connection(
         conn = WearableConnection(user_id=user_id, provider=provider)
         db.add(conn)
 
-    conn.access_token = tokens.get("access_token", "")
-    conn.refresh_token = tokens.get("refresh_token", "")
-    conn.token_expires_at = str(tokens.get("expires_in", ""))
+    raw_access = tokens.get("access_token", "")
+    raw_refresh = tokens.get("refresh_token", "")
+    conn.access_token = encrypt(raw_access) if raw_access else ""
+    conn.refresh_token = encrypt(raw_refresh) if raw_refresh else ""
+    expires_in = tokens.get("expires_in")
+    if expires_in:
+        from datetime import timedelta
+        conn.token_expires_at = (datetime.utcnow() + timedelta(seconds=int(expires_in))).isoformat()
+    else:
+        conn.token_expires_at = None
     conn.status = "connected"
     conn.last_error = None
     conn.updated_at = datetime.utcnow().isoformat()

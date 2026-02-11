@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 
 const navLinks = [
   { to: '/', label: 'Dashboard' },
+  { to: '/strength', label: 'Strength' },
   { to: '/workouts', label: 'Workouts' },
   { to: '/mindfulness', label: 'Mindfulness' },
   { to: '/steps', label: 'Steps' },

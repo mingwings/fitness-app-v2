@@ -13,6 +13,7 @@ from models.workout import Workout, ExerciseType
 from models.mindfulness import MindfulnessSession, MindfulnessType
 from models.steps import Steps
 from models.weight import WeightLog
+from models.strength import StrengthSession
 from utils.auth_deps import get_current_user
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -37,7 +38,7 @@ def get_dashboard(
         .scalar()
     )
 
-    # This week's workout minutes
+    # This week's workout minutes (cardio workouts + strength sessions)
     week_workout_min = (
         db.query(func.coalesce(func.sum(Workout.duration_minutes), 0))
         .filter(
@@ -47,6 +48,16 @@ def get_dashboard(
         )
         .scalar()
     )
+    week_strength_min = (
+        db.query(func.coalesce(func.sum(StrengthSession.duration_minutes), 0))
+        .filter(
+            StrengthSession.user_id == current_user.user_id,
+            StrengthSession.date >= week_start,
+            StrengthSession.date <= week_end,
+        )
+        .scalar()
+    )
+    week_workout_min = week_workout_min + week_strength_min
 
     # This week's mindfulness minutes
     week_mindfulness_min = (
@@ -138,6 +149,24 @@ def get_dashboard(
             "created_at": st.created_at or "",
         })
 
+    recent_strength = (
+        db.query(StrengthSession)
+        .filter(StrengthSession.user_id == current_user.user_id)
+        .order_by(StrengthSession.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    for ss in recent_strength:
+        label = ss.title or "Strength Session"
+        if ss.duration_minutes:
+            label += " \u2014 %d min" % ss.duration_minutes
+        recent.append({
+            "type": "strength",
+            "label": label,
+            "date": ss.date,
+            "created_at": ss.created_at or "",
+        })
+
     recent_weight = (
         db.query(WeightLog)
         .filter(WeightLog.user_id == current_user.user_id)
@@ -157,34 +186,41 @@ def get_dashboard(
     recent.sort(key=lambda x: x["created_at"], reverse=True)
     recent = recent[:5]
 
-    # Daily chart data (last 7 days)
+    # Daily chart data (last 7 days) — batched into 4 queries instead of 28
+    chart_start = (today - timedelta(days=6)).isoformat()
+    chart_end = today.isoformat()
+
+    workout_by_day = dict(
+        db.query(Workout.date, func.sum(Workout.duration_minutes))
+        .filter(Workout.user_id == current_user.user_id, Workout.date >= chart_start, Workout.date <= chart_end)
+        .group_by(Workout.date).all()
+    )
+    strength_by_day = dict(
+        db.query(StrengthSession.date, func.sum(StrengthSession.duration_minutes))
+        .filter(StrengthSession.user_id == current_user.user_id, StrengthSession.date >= chart_start, StrengthSession.date <= chart_end)
+        .group_by(StrengthSession.date).all()
+    )
+    mindfulness_by_day = dict(
+        db.query(MindfulnessSession.date, func.sum(MindfulnessSession.duration_minutes))
+        .filter(MindfulnessSession.user_id == current_user.user_id, MindfulnessSession.date >= chart_start, MindfulnessSession.date <= chart_end)
+        .group_by(MindfulnessSession.date).all()
+    )
+    steps_by_day = dict(
+        db.query(Steps.date, func.sum(Steps.step_count))
+        .filter(Steps.user_id == current_user.user_id, Steps.date >= chart_start, Steps.date <= chart_end)
+        .group_by(Steps.date).all()
+    )
+
     daily_chart: List[Dict[str, Any]] = []
     for i in range(6, -1, -1):
         d = today - timedelta(days=i)
         d_str = d.isoformat()
-
-        day_workout = (
-            db.query(func.coalesce(func.sum(Workout.duration_minutes), 0))
-            .filter(Workout.user_id == current_user.user_id, Workout.date == d_str)
-            .scalar()
-        )
-        day_mindfulness = (
-            db.query(func.coalesce(func.sum(MindfulnessSession.duration_minutes), 0))
-            .filter(MindfulnessSession.user_id == current_user.user_id, MindfulnessSession.date == d_str)
-            .scalar()
-        )
-        day_steps = (
-            db.query(func.coalesce(func.sum(Steps.step_count), 0))
-            .filter(Steps.user_id == current_user.user_id, Steps.date == d_str)
-            .scalar()
-        )
-
         daily_chart.append({
             "date": d_str,
             "day": d.strftime("%a"),
-            "workout": day_workout,
-            "mindfulness": day_mindfulness,
-            "steps": day_steps,
+            "workout": (workout_by_day.get(d_str) or 0) + (strength_by_day.get(d_str) or 0),
+            "mindfulness": mindfulness_by_day.get(d_str) or 0,
+            "steps": steps_by_day.get(d_str) or 0,
         })
 
     return {

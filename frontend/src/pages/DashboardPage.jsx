@@ -4,6 +4,7 @@ import { getDashboard } from '@/api/dashboard';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CircularProgress } from '@/components/ui/circular-progress';
+import { useToast } from '@/components/ui/toast';
 import QuickLogModal from '@/components/QuickLogModal';
 import {
   Dumbbell,
@@ -15,6 +16,7 @@ import {
   TrendingUp,
   Minus,
   Activity,
+  BarChart3,
 } from 'lucide-react';
 import {
   BarChart,
@@ -133,7 +135,7 @@ function LogDropdown() {
 
 /* ── Activity type icon helper ── */
 function ActivityIcon({ type }) {
-  const map = { workout: Dumbbell, mindfulness: Brain, steps: Footprints, weight: Scale };
+  const map = { workout: Dumbbell, strength: Dumbbell, mindfulness: Brain, steps: Footprints, weight: Scale };
   const Icon = map[type] || Activity;
   return <Icon className="h-4 w-4 text-primary" />;
 }
@@ -146,22 +148,47 @@ const MINDFULNESS_GRADIENT = 'mindfulnessGrad';
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [chartVisible, setChartVisible] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const toast = useToast();
 
-  useEffect(() => {
+  const loadDashboard = () => {
     getDashboard()
       .then((d) => {
         setData(d);
-        // Trigger chart animation after mount
         setTimeout(() => setChartVisible(true), 200);
       })
-      .catch(() => {});
+      .catch(() => {
+        setLoadError(true);
+        toast.error('Failed to load dashboard data');
+      });
+  };
+
+  useEffect(loadDashboard, []);
+
+  useEffect(() => {
+    const handler = () => loadDashboard();
+    window.addEventListener('quicklog-saved', handler);
+    return () => window.removeEventListener('quicklog-saved', handler);
   }, []);
 
   if (!data) {
     return (
       <PageWrapper>
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+          {loadError ? (
+            <>
+              <Activity className="h-10 w-10 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">Could not load dashboard</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="text-sm text-primary hover:underline"
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          )}
         </div>
       </PageWrapper>
     );
@@ -200,6 +227,12 @@ export default function DashboardPage() {
           <CardTitle className="text-lg">Activity — Last 7 Days</CardTitle>
         </CardHeader>
         <CardContent>
+          {(!data.daily_chart || data.daily_chart.every((d) => !d.workout && !d.mindfulness)) ? (
+            <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
+              <BarChart3 className="h-8 w-8" />
+              <p className="text-sm">Log activities to see your weekly chart</p>
+            </div>
+          ) : (
           <div style={{ width: '100%', height: 320, opacity: chartVisible ? 1 : 0, transition: 'opacity 600ms ease-out' }}>
             <ResponsiveContainer>
               <BarChart
@@ -271,6 +304,7 @@ export default function DashboardPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+          )}
         </CardContent>
       </Card>
 
@@ -353,13 +387,17 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           {data.recent_activities.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No recent activity. Start logging!</p>
+            <div className="flex flex-col items-center gap-2 py-6 text-muted-foreground">
+              <Activity className="h-8 w-8" />
+              <p className="text-sm">No recent activity</p>
+              <p className="text-xs">Use the + button to log your first activity</p>
+            </div>
           ) : (
             <div className="space-y-2">
               {data.recent_activities.map((activity, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-secondary/40"
+                  className="flex items-center justify-between rounded-lg border p-4 transition-colors hover:bg-secondary/40"
                 >
                   <div className="flex items-center gap-3">
                     <ActivityIcon type={activity.type} />

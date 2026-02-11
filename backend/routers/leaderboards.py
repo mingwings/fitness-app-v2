@@ -110,16 +110,13 @@ def get_leaderboard(
         else Steps.step_count
     ), 0).desc()).all()
 
+    # Pre-fetch all teams in one query
+    team_map = {t.team_id: t.name for t in db.query(Team).all()}
+
     # Build entries with rank
     entries: List[LeaderboardEntry] = []
     current_user_rank = None
     for i, row in enumerate(rows, start=1):
-        team_name = None
-        if row.team_id:
-            team = db.query(Team).filter(Team.team_id == row.team_id).first()
-            if team:
-                team_name = team.name
-
         is_current = row.user_id == current_user.user_id
         if is_current:
             current_user_rank = i
@@ -128,7 +125,7 @@ def get_leaderboard(
             rank=i,
             user_id=row.user_id,
             display_name=row.display_name,
-            team_name=team_name,
+            team_name=team_map.get(row.team_id),
             total=int(row.total),
             is_current_user=is_current,
         ))

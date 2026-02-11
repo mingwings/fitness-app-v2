@@ -5,7 +5,8 @@ import { PageWrapper } from '@/components/layout/PageWrapper';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Wifi, WifiOff, RefreshCw, Unplug, Activity } from 'lucide-react';
+import { useToast } from '@/components/ui/toast';
+import { Wifi, WifiOff, RefreshCw, Unplug, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
 
 /* ── Wearable provider icons (simple text fallback) ── */
 const providerMeta = {
@@ -20,6 +21,7 @@ function WearablesSection() {
   const [testing, setTesting] = useState(false);
   const [testResults, setTestResults] = useState(null);
   const [syncing, setSyncing] = useState({});
+  const toast = useToast();
 
   useEffect(() => {
     getWearableStatus().then(setStatus).catch(() => {});
@@ -49,8 +51,8 @@ function WearablesSection() {
       await syncProvider(provider);
       const updated = await getConnections();
       setConnections(updated);
-    } catch {
-      // error
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || `Failed to sync ${provider}`);
     }
     setSyncing((s) => ({ ...s, [provider]: false }));
   };
@@ -60,8 +62,8 @@ function WearablesSection() {
       await disconnectProvider(provider);
       const updated = await getConnections();
       setConnections(updated);
-    } catch {
-      // error
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || `Failed to disconnect ${provider}`);
     }
   };
 
@@ -233,6 +235,7 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     api.get('/api/users/me').then((r) => setProfile(r.data)).catch(() => {});
@@ -241,21 +244,26 @@ export default function SettingsPage() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
-    const data = { ...profile };
-    if (data.height_cm) data.height_cm = Number(data.height_cm);
-    if (data.weight_kg) data.weight_kg = Number(data.weight_kg);
-    if (data.target_weight_kg) data.target_weight_kg = Number(data.target_weight_kg);
-    if (data.target_steps) data.target_steps = Number(data.target_steps);
-    if (data.target_workout_minutes) data.target_workout_minutes = Number(data.target_workout_minutes);
-    if (data.target_mindfulness_minutes) data.target_mindfulness_minutes = Number(data.target_mindfulness_minutes);
-    delete data.user_id;
-    delete data.email;
-    delete data.onboarding_completed;
-    delete data.team_name;
-    await api.put('/api/users/me', data);
+    setSaveError('');
+    try {
+      const data = { ...profile };
+      if (data.height_cm) data.height_cm = Number(data.height_cm);
+      if (data.weight_kg) data.weight_kg = Number(data.weight_kg);
+      if (data.target_weight_kg) data.target_weight_kg = Number(data.target_weight_kg);
+      if (data.target_steps) data.target_steps = Number(data.target_steps);
+      if (data.target_workout_minutes) data.target_workout_minutes = Number(data.target_workout_minutes);
+      if (data.target_mindfulness_minutes) data.target_mindfulness_minutes = Number(data.target_mindfulness_minutes);
+      delete data.user_id;
+      delete data.email;
+      delete data.onboarding_completed;
+      delete data.team_name;
+      await api.put('/api/users/me', data);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setSaveError(err?.response?.data?.detail || 'Failed to save. Please try again.');
+    }
     setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
   };
 
   if (!profile) return <PageWrapper><p className="text-muted-foreground">Loading...</p></PageWrapper>;
@@ -270,35 +278,35 @@ export default function SettingsPage() {
           <CardContent>
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="text-sm text-muted-foreground">Display Name</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Display Name</label>
                 <Input value={profile.display_name || ''} onChange={(e) => setProfile({ ...profile, display_name: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Height (cm)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Height (cm)</label>
                 <Input type="number" value={profile.height_cm || ''} onChange={(e) => setProfile({ ...profile, height_cm: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Current Weight (kg)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Current Weight (kg)</label>
                 <Input type="number" step="0.1" value={profile.weight_kg || ''} onChange={(e) => setProfile({ ...profile, weight_kg: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Target Weight (kg)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Target Weight (kg)</label>
                 <Input type="number" step="0.1" value={profile.target_weight_kg || ''} onChange={(e) => setProfile({ ...profile, target_weight_kg: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Target Daily Steps</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Target Daily Steps</label>
                 <Input type="number" value={profile.target_steps || ''} onChange={(e) => setProfile({ ...profile, target_steps: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Daily Workout Goal (minutes)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Daily Workout Goal (minutes)</label>
                 <Input type="number" value={profile.target_workout_minutes || ''} onChange={(e) => setProfile({ ...profile, target_workout_minutes: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Daily Mindfulness Goal (minutes)</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Daily Mindfulness Goal (minutes)</label>
                 <Input type="number" value={profile.target_mindfulness_minutes || ''} onChange={(e) => setProfile({ ...profile, target_mindfulness_minutes: e.target.value })} />
               </div>
               <div>
-                <label className="text-sm text-muted-foreground">Unit Preference</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Unit Preference</label>
                 <select
                   value={profile.unit_preference || 'metric'}
                   onChange={(e) => setProfile({ ...profile, unit_preference: e.target.value })}
@@ -308,9 +316,20 @@ export default function SettingsPage() {
                   <option value="imperial">Imperial (lbs, ft)</option>
                 </select>
               </div>
+              {saveError && (
+                <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-400">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {saveError}
+                </div>
+              )}
               <div className="flex gap-2 items-center">
                 <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Changes'}</Button>
-                {saved && <span className="text-sm text-green-500">Saved!</span>}
+                {saved && (
+                  <span className="flex items-center gap-1 text-sm text-green-500">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Saved!
+                  </span>
+                )}
               </div>
             </form>
           </CardContent>

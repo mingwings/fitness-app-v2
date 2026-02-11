@@ -10,7 +10,8 @@
       "Bash(python:*)",
       "Bash(ls:*)",
       "WebSearch",
-      "Bash(dir:*)"
+      "Bash(dir:*)",
+      "Bash(npx vite build:*)"
     ]
   }
 }

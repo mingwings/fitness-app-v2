@@ -30,6 +30,8 @@ from routers import (
     imports,
     ai_coach,
     wearables,
+    exercises,
+    strength,
 )
 
 
@@ -77,6 +79,8 @@ app.include_router(leaderboards.router)
 app.include_router(imports.router)
 app.include_router(ai_coach.router)
 app.include_router(wearables.router)
+app.include_router(exercises.router)
+app.include_router(strength.router)
 
 # Serve frontend (SPA fallback)
 frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
@@ -89,8 +93,8 @@ if frontend_dist.is_dir():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str):
-        file_path = frontend_dist / full_path
-        if file_path.is_file():
+        file_path = (frontend_dist / full_path).resolve()
+        if str(file_path).startswith(str(frontend_dist)) and file_path.is_file():
             return FileResponse(file_path)
         return FileResponse(index_file)
 

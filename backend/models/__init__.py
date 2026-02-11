@@ -5,6 +5,7 @@ from models.steps import Steps
 from models.weight import WeightLog
 from models.ai_coach import AIChatSession, AIChatMessage
 from models.wearable import WearableConnection
+from models.strength import Exercise, StrengthSession, StrengthExercise, StrengthSet
 
 __all__ = [
     "User",
@@ -18,4 +19,8 @@ __all__ = [
     "AIChatSession",
     "AIChatMessage",
     "WearableConnection",
+    "Exercise",
+    "StrengthSession",
+    "StrengthExercise",
+    "StrengthSet",
 ]

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dumbbell, Brain, Footprints, Scale, Check, Loader2 } from 'lucide-react';
+import { Dumbbell, Brain, Footprints, Scale, Check, Loader2, AlertCircle } from 'lucide-react';
 import { createWorkout, listExerciseTypes } from '@/api/workouts';
 import { createSession, listMindfulnessTypes } from '@/api/mindfulness';
 import { createSteps } from '@/api/steps';
@@ -21,6 +21,7 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
   const [activeType, setActiveType] = useState(initialType || 'workout');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
 
   // Shared form state
   const [date, setDate] = useState(today());
@@ -50,6 +51,7 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
       listMindfulnessTypes({}).then(setMindfulnessTypes).catch(() => {});
       // Reset state
       setSaved(false);
+      setError('');
       setDate(today());
       setNotes('');
       setShowNotes(false);
@@ -75,6 +77,7 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setError('');
     try {
       switch (activeType) {
         case 'workout':
@@ -109,9 +112,11 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
           break;
       }
       setSaved(true);
+      window.dispatchEvent(new CustomEvent('quicklog-saved', { detail: { type: activeType } }));
       setTimeout(() => resetAndClose(), 800);
-    } catch {
-      // stay open on error
+    } catch (err) {
+      const msg = err?.response?.data?.detail || 'Failed to save. Please try again.';
+      setError(msg);
     }
     setSaving(false);
   };
@@ -130,7 +135,7 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
             <button
               key={key}
               type="button"
-              onClick={() => { setActiveType(key); setSaved(false); }}
+              onClick={() => { setActiveType(key); setSaved(false); setError(''); }}
               className={`flex flex-col items-center gap-1.5 rounded-xl border-2 px-2 py-3 text-xs font-medium transition-all ${
                 activeType === key
                   ? 'border-primary bg-primary/10 text-primary'
@@ -309,6 +314,14 @@ export default function QuickLogModal({ open, onOpenChange, initialType = null }
                 </div>
               )}
             </>
+          )}
+
+          {/* ─ Error message ─ */}
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-400">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {error}
+            </div>
           )}
 
           {/* ─ Save button ─ */}

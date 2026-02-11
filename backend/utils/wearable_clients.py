@@ -76,8 +76,9 @@ class GarminClient:
             end_date = date.today().isoformat()
 
         url = f"{GARMIN_BASE}/wellness-api/rest/activities"
-        # Note: Garmin OAuth 1.0a requires signed requests. This is a simplified placeholder.
-        # In production, use an OAuth 1.0a library to sign each request.
+        # TODO: Garmin uses OAuth 1.0a — this Bearer header is a placeholder.
+        # In production, replace with requests_oauthlib or authlib to produce
+        # proper OAuth 1.0a signed headers using consumer key/secret + token/secret.
         headers = {"Authorization": f"Bearer {access_token}"}
         params = {"uploadStartTimeInSeconds": start_date, "uploadEndTimeInSeconds": end_date}
 

@@ -1,15 +1,24 @@
 # Stride Fitness App
-# Compatible with Python 3.8.3+ (DaS target) through Python 3.13 (local dev)
-# On DaS (3.8.3): pip will resolve to the latest 3.8-compatible versions
+# Compatible with Python 3.8.3+ (JupyterLab target) through Python 3.13 (local dev)
+# On JupyterLab (3.8.3): pip will resolve to the latest 3.8-compatible versions
 # On local (3.13): pip will resolve to the latest available versions
+
+# ── Core framework ──
 fastapi>=0.104.1,<1.0
 uvicorn[standard]>=0.24.0,<1.0
 sqlalchemy>=2.0.23,<3.0
 pydantic>=2.5.3,<3.0
 pydantic-settings>=2.1.0,<3.0
+
+# ── Middleware & auth ──
 python-dotenv>=1.0.0,<2.0
 python-multipart>=0.0.6,<1.0
+itsdangerous>=2.1.2,<3.0
+cryptography>=41.0.0,<44.0
+
+# ── Data & import ──
 pandas>=1.5.3
 openpyxl>=3.1.2,<4.0
+
+# ── HTTP client (wearable sync, AI coach) ──
 httpx>=0.25.1,<1.0
-itsdangerous>=2.1.2,<3.0
