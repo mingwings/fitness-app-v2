@@ -55,7 +55,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Session middleware for mock auth
+# Session middleware for Confluence OAuth
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.SECRET_KEY,

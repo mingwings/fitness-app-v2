@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getMe, login as apiLogin, logout as apiLogout } from '../api/auth';
+import { getMe, logout as apiLogout } from '../api/auth';
 
 const AuthContext = createContext(null);
 
@@ -7,17 +7,19 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const checkAuth = useCallback(() => {
     getMe()
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (userId) => {
-    const data = await apiLogin(userId);
-    setUser(data);
-    return data;
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  const loginWithConfluence = useCallback(() => {
+    window.location.href = '/auth/login';
   }, []);
 
   const logout = useCallback(async () => {
@@ -26,7 +28,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, loginWithConfluence, logout }}>
       {children}
     </AuthContext.Provider>
   );

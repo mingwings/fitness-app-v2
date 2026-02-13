@@ -1,9 +1,9 @@
-"""Seed predefined exercise types, mindfulness types, exercises, teams, and mock users."""
+"""Seed predefined exercise types, mindfulness types, exercises, and teams."""
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from models.user import Team, User
+from models.user import Team
 from models.workout import ExerciseType
 from models.mindfulness import MindfulnessType
 from models.strength import Exercise
@@ -40,18 +40,6 @@ DEFAULT_TEAMS = [
     "Analytics",
     "Operations",
 ]
-
-MOCK_USERS = [
-    ("Alice Johnson", "alice.johnson@company.com", "Engineering"),
-    ("Bob Wilson", "bob.wilson@company.com", "Engineering"),
-    ("Carol Davis", "carol.davis@company.com", "Analytics"),
-    ("David Lee", "david.lee@company.com", "Analytics"),
-    ("Eve Martinez", "eve.martinez@company.com", "Operations"),
-    ("Frank Brown", "frank.brown@company.com", "Operations"),
-    ("Grace Kim", "grace.kim@company.com", "Engineering"),
-    ("Henry Chen", "henry.chen@company.com", "Analytics"),
-]
-
 
 # (name, muscle_group, equipment, is_compound)
 EXERCISES = [
@@ -138,7 +126,6 @@ def seed_all(db: Session) -> None:
     _seed_mindfulness_types(db)
     _seed_exercises(db)
     _seed_teams(db)
-    _seed_mock_users(db)
     db.commit()
 
 
@@ -194,18 +181,3 @@ def _seed_teams(db: Session) -> None:
             db.add(Team(name=name))
 
 
-def _seed_mock_users(db: Session) -> None:
-    # Flush so teams have IDs
-    db.flush()
-
-    team_map = {t.name: t.team_id for t in db.query(Team).all()}
-
-    for display_name, email, team_name in MOCK_USERS:
-        exists = db.query(User).filter(User.email == email).first()
-        if not exists:
-            db.add(User(
-                email=email,
-                display_name=display_name,
-                team_id=team_map.get(team_name),
-                target_steps=10000,
-            ))

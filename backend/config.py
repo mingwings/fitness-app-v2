@@ -9,10 +9,10 @@ class Settings(BaseSettings):
     PORT: int = 8000
     ENVIRONMENT: str = "development"
 
-    # Atlassian OAuth (future)
+    # Atlassian Confluence OAuth 2.0
     ATLASSIAN_CLIENT_ID: str = ""
     ATLASSIAN_CLIENT_SECRET: str = ""
-    ATLASSIAN_CALLBACK_URL: str = ""
+    ATLASSIAN_CALLBACK_URL: str = "http://localhost:8000/auth/callback"
     ATLASSIAN_OAUTH_URL: str = "https://auth.atlassian.com/authorize"
     ATLASSIAN_TOKEN_URL: str = "https://auth.atlassian.com/oauth/token"
 

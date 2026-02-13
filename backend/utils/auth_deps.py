@@ -11,10 +11,7 @@ async def get_current_user(
     request: Request,
     db: Session = Depends(get_db),
 ) -> User:
-    """
-    MVP: Read user_id from session cookie.
-    Future: Validate JWT/OAuth token from cookie, look up user.
-    """
+    """Read user_id from session cookie (set during Confluence OAuth callback)."""
     user_id = request.session.get("user_id")
     if not user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")

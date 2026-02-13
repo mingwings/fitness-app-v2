@@ -24,6 +24,7 @@ class User(Base):
     )
 
     user_id = Column(Integer, primary_key=True, autoincrement=True)
+    confluence_id = Column(Text, unique=True, nullable=True)
     email = Column(Text, unique=True, nullable=False)
     display_name = Column(Text, nullable=False)
     height_cm = Column(Float, nullable=True)
